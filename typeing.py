@@ -11,10 +11,7 @@ from dotenv import load_dotenv
 load_dotenv()
 API_key = os.getenv("API_key")
 
-client = OpenAI(
-    base_url="https://integrate.api.nvidia.com/v1",
-    api_key=API_key 
-)
+client = OpenAI( base_url="https://integrate.api.nvidia.com/v1", api_key=API_key )
 NIM_MODEL = "meta/llama-3.1-8b-instruct"
 MCP_BASE = "http://localhost:3000/mcp"
 MAX_NAV_STEPS = 3
@@ -95,7 +92,6 @@ class MCPClient:
             return self._parse_sse(resp.text)
 
     def _keepalive_loop(self):
-        """Send periodic pings to prevent session timeout"""
         while not self._stop_keepalive.is_set():
             try:
                 self._rpc("ping", {})
@@ -249,6 +245,7 @@ class MCPClient:
                         return file_content
             return find_and_read_latest_snapshot() or "Snapshot empty."
         return text if text else "OK"
+    
 NAV_PLANNER_PROMPT = """You are a focused TYPING assistant for browser automation.
 You are given an accessibility tree snapshot of a webpage and a user instruction
 describing what text to type and into which element.
@@ -290,7 +287,6 @@ def plan_navigation_step(goal: str, snapshot: str) -> dict:
     except Exception as e:
         print(f"    [ERROR] Planning failed: {e}")
         return {"action": "done", "ref": None, "text": None, "submit": False}
-
 
 GOAL_CHECK_PROMPT = """You are an intelligent verification agent. 
 Your task is to determine if the user has ACTUALLY ARRIVED at the destination page they requested.
@@ -338,7 +334,6 @@ Reply with ONLY a JSON object:
 {{"success": true/false, "reason": "Explain strictly. Mention the URL path and what is in the MAIN CONTENT area. If you only see a sidebar link, say 'Only saw sidebar link, main content is still [X]'."}}
 """
 
-
 def check_goal_completion(goal: str, snapshot: str) -> dict:
     content_snippet = snapshot[:8000]
 
@@ -366,11 +361,9 @@ def run_agent2(goal: str, start_url: str):
     print(f"\nGoal : {goal}")
     print(f"URL  : {start_url}")
     print("=" * 60)
-
     last_action_signature = ""
     for step in range(1, MAX_NAV_STEPS + 1):
-        print(f"\n--- Step {step}: Planning ---")
-
+        print(f"\n Step {step}: Planning ")
         # 1. Get Current State
         snapshot = mcp.call_tool("browser_snapshot", {})
         if not snapshot or snapshot == "Snapshot empty.":
@@ -403,9 +396,7 @@ def run_agent2(goal: str, start_url: str):
             print("  [LOOP DETECTED] Agent is repeating the same action. Stopping.")
             break
         last_action_signature = current_sig
-
         print(f"  [Plan]: {action} - ref={plan.get('ref')} text={plan.get('text')}")
-
         if action == "type":
             ref = plan.get("ref")
             text = plan.get("text")
@@ -426,7 +417,6 @@ def run_agent2(goal: str, start_url: str):
             break
     else:
         print("\nMax steps reached. Goal may not be achieved.")
-
     mcp.stop()
 
 

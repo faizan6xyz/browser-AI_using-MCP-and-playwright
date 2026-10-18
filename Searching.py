@@ -159,7 +159,7 @@ class MCPClient:
         self._do_post(notif)
         print(f"[MCP] Session: {self._session_id}")
 
-    def _rpc(self, method: str, params: dict | None = None) -> dict:
+    def _rpc(self, method: str, params: dict | None = None) -> dict:   # rpc lets the tools communicste with the API in the mcp
         payload = {"jsonrpc": "2.0", "id": self._next_id(), "method": method}
         if params:
             payload["params"] = params
@@ -316,7 +316,7 @@ def run_agent1(goal: str, start_url: str) -> str:
     print("=" * 60)
     
     #  Step 2: Get Snapshot 
-    print("\n--- Step 2: Snapshot ---")
+    print("\n Step 2: Snapshot ")
     mcp.call_tool("browser_wait_for", {"time": 2})
     snapshot = mcp.call_tool("browser_snapshot", {})
     
@@ -333,7 +333,7 @@ def run_agent1(goal: str, start_url: str) -> str:
         current_url = url_match.group(1)
 
     #  Step 3: Find search ref 
-    print("\n--- Step 3: Find search ref ---")
+    print("\n Step 3: Find search ref ")
     ref = pick_search_ref(snapshot)
     if not ref:
         print("Could not find search box. Trying '/' key...")
@@ -351,7 +351,7 @@ def run_agent1(goal: str, start_url: str) -> str:
     print(f"  Query: {query!r}  →  ref: {ref}")
     
     #  Step 4: Type and submit 
-    print("\n--- Step 4: Type and submit ---")
+    print("\n Step 4: Type and submit ")
     def attempt_type(target_ref, query_text):
         return mcp.call_tool("browser_type", {
             "element": "search input",
@@ -387,7 +387,7 @@ def run_agent1(goal: str, start_url: str) -> str:
     mcp.call_tool("browser_wait_for", {"time": 2})
 
     #  Step 5: Confirm results 
-    print("\n--- Step 5: Confirm results ---")
+    print("\n Step 5: Confirm results ")
     result_snapshot = mcp.call_tool("browser_snapshot", {})
     
     # Update URL from final snapshot

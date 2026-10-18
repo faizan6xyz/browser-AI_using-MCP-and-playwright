@@ -11,10 +11,7 @@ from dotenv import load_dotenv
 MODEL_NAME = "meta/llama-3.1-8b-instruct"
 load_dotenv()
 API_key = os.getenv("API_key")
-client = OpenAI(
-    base_url="https://integrate.api.nvidia.com/v1",
-    api_key=API_key
-)
+client = OpenAI( base_url="https://integrate.api.nvidia.com/v1",api_key=API_key )
 
 
 def get_next_step(goal, current_state, previous_steps):
@@ -49,7 +46,7 @@ even when a value doesn't apply. Use the literal string "none" (not JSON null,
 not an empty string) for any field that doesn't apply to the chosen action.
 ═══════════════════════════════════════════
 | action        | target                          | value              |
-|---------------|----------------------------------|--------------------|
+||-|--|
 | navigate      | full https:// URL               | "none"             |
 | click         | exact ref from Current State     | "none"             |
 | type          | exact ref from Current State     | text to type       |
@@ -205,18 +202,15 @@ def get_page_snapshot(current_url):
 
 
 def execute_automation(goal, max_steps=10):
-    # Local (not global/module-level) state so repeated calls in the same
-    # process don't accumulate steps/human from previous runs.
     steps = []
     human = []
-
     print(f"Starting Automation for Goal: '{goal}'\n")
     current_url = "https://www.google.com/"  # wherever your browser session actually starts
     current_state = "Browser is open on homepage."
     previous_steps = []
 
     for i in range(max_steps):
-        print(f"--- Step {i+1} ---")
+        print(f" Step {i+1} ")
         next_step_json = get_next_step(goal, current_state, previous_steps)
         if not next_step_json:
             print("Failed to get a valid step from the LLM.")
