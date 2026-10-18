@@ -271,6 +271,7 @@ DO NOT pick container elements like 'search', 'form', 'region', or 'generic'.
 Reply with ONLY the ref value, nothing else. Example reply: e42
 If you cannot find it, reply: NONE
 """
+
 def pick_search_ref(snapshot: str) -> str | None:
     response = client.chat.completions.create(
         model    = NIM_MODEL,
@@ -291,6 +292,7 @@ Did the search succeed? Look for signs of success such as:
 - The actual article/content page for the query.
 Reply with one word: YES or NO
 """
+
 def confirm_success(snapshot: str, query: str) -> bool:
     response = client.chat.completions.create(
         model    = NIM_MODEL,
@@ -360,10 +362,8 @@ def run_agent1(goal: str, start_url: str) -> str:
             "submit":  True,
             "slowly":  False,
         })
-
     type_result = attempt_type(ref, query)
     print(f"  ↩ {type_result[:200]}")
-    
     # Error Recovery
     if "Error" in type_result or "404" in type_result:
         print(" Action failed. Re-snapshotting to recover...")
@@ -376,25 +376,20 @@ def run_agent1(goal: str, start_url: str) -> str:
                 print(f"  [Retrying with new ref: {new_ref}]")
                 type_result = attempt_type(new_ref, query)
                 print(f"  ↩ Retry: {type_result[:200]}")
-                
     # IMPORTANT: Wait longer for search results to load
     print("  Waiting for search results to load...")
     mcp.call_tool("browser_wait_for", {"time": 5}) 
-    
     # IMPORTANT: Scroll down to trigger loading of video results in the DOM
     print("  Scrolling down to ensure results are in snapshot...")
     mcp.call_tool("browser_press_key", {"key": "PageDown"})
     mcp.call_tool("browser_wait_for", {"time": 2})
-
     #  Step 5: Confirm results 
     print("\n Step 5: Confirm results ")
     result_snapshot = mcp.call_tool("browser_snapshot", {})
-    
     # Update URL from final snapshot
     url_match = re.search(r"Page URL:\s*(https?://[^\s]+)", result_snapshot)
     if url_match:
         current_url = url_match.group(1)
-        
     # If snapshot is huge, we need to be smarter than just [:8000]
     snapshot_content = result_snapshot[:] 
     print(f"  [snapshot: {len(result_snapshot)} chars]")

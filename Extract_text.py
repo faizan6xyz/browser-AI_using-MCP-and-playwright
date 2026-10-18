@@ -8,14 +8,9 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from openai import OpenAI
 from dotenv import load_dotenv
-
 load_dotenv()
 API_key = os.getenv("API_key")
-
-client = OpenAI(
-    base_url="https://integrate.api.nvidia.com/v1",
-    api_key=API_key 
-)
+client = OpenAI( base_url="https://integrate.api.nvidia.com/v1",api_key=API_key )
 NIM_MODEL = "meta/llama-3.1-8b-instruct"
 MCP_BASE = "http://localhost:3000/mcp"
 OUTPUT_DIR = "extracted_md"
@@ -40,15 +35,17 @@ class MCPClient:
     def _next_id(self) -> int:
         self._req_id += 1
         return self._req_id
+    
     def _headers(self) -> dict:
         h = {"Content-Type": "application/json",
              "Accept": "application/json, text/event-stream"}
         if self._session_id:
             h["mcp-session-id"] = self._session_id
         return h
+    
     def _do_post(self, payload: dict) -> requests.Response:
-        return requests.post(self.base_url, json=payload,
-                              headers=self._headers(), timeout=30)
+        return requests.post(self.base_url, json=payload, headers=self._headers(), timeout=30)
+    
     def _parse_sse(self, text: str) -> dict:
         results = []
         for line in text.splitlines():
@@ -107,6 +104,7 @@ class MCPClient:
 
     def start(self):
         self._handshake()
+
     def call_tool(self, name: str, arguments: dict) -> str:
         for attempt in range(3):
             try:
@@ -121,6 +119,7 @@ class MCPClient:
                     continue
                 return f"### Error\n{e}"
         return "### Error\nFailed after retries."
+    
     def _extract_text(self, result: dict) -> str:
         content = result.get("content", [])
         parts = []
@@ -132,6 +131,7 @@ class MCPClient:
                 if res_text:
                     parts.append(res_text)
         return "\n".join(parts) if parts else ""
+    
 def find_and_read_latest_snapshot() -> str:
     current_dir = os.getcwd()
     latest_file, latest_mtime = None, 0
@@ -149,12 +149,14 @@ def find_and_read_latest_snapshot() -> str:
         with open(latest_file, "r", encoding="utf-8") as f:
             return f.read()
     return ""
+
 NODE_RE = re.compile(
     r'^\s*-?\s*(?P<role>[a-zA-Z]+)'
     r'(?:\s+"(?P<text>(?:[^"\\]|\\.)*)")?'
     r'(?P<attrs>(?:\s*\[[^\]]+\])*)'
 )
 LEVEL_RE = re.compile(r'\[level=(\d+)\]')
+
 def parse_nodes(snapshot: str) -> list[dict]:
     nodes = []
     for line in snapshot.splitlines():
@@ -171,23 +173,14 @@ def parse_nodes(snapshot: str) -> list[dict]:
         level = int(level_match.group(1)) if level_match else None
         nodes.append({"role": role, "text": text, "level": level})
     return nodes
+
 def find_main_content_range(nodes: list[dict]) -> tuple[int, int]:
-    """
-    Returns (start, end) indices into `nodes` that bound the actual article/
-    main content — skipping leading nav/sidebar chrome and trailing
-    references/footer/nav boilerplate.
-    """
     start = 0
-    # Find the first heading that looks like a real title (level 1 or 2).
-    # Everything before it is almost always nav/header/sidebar chrome.
     for i, n in enumerate(nodes):
         if n["role"] == "heading" and (n["level"] or 99) <= MIN_TITLE_HEADING_LEVEL:
             start = i
             break
-
     end = len(nodes)
-    # From the title onward, find the first heading matching a known
-    # end-of-article boundary phrase. Everything from there on gets dropped.
     for i in range(start + 1, len(nodes)):
         n = nodes[i]
         if n["role"] == "heading":
@@ -196,6 +189,7 @@ def find_main_content_range(nodes: list[dict]) -> tuple[int, int]:
                 end = i
                 break
     return start, end
+
 def nodes_to_text(nodes: list[dict]) -> str:
     out = []
     for n in nodes:
@@ -209,6 +203,7 @@ def nodes_to_text(nodes: list[dict]) -> str:
         else:
             out.append(text)
     return "\n".join(out)
+
 def extract_main_content(snapshot: str) -> str:
     nodes = parse_nodes(snapshot)
     start, end = find_main_content_range(nodes)
@@ -221,6 +216,7 @@ def extract_main_content(snapshot: str) -> str:
             print(f"[Main Content] Article title detected: \"{title_preview}\"")
 
     return nodes_to_text(main_nodes)
+
 CHUNK_PROMPT = """You are converting cleaned web-page content into clean,
 human-readable Markdown. You will be given ONE CHUNK of a larger article
 (it may start or end mid-section — that's fine).
@@ -238,6 +234,7 @@ Rules:
 - Do NOT invent content. Only restructure what's actually present.
 - Output ONLY the Markdown for this chunk. No preamble, no explanation, no code fences.
 """
+
 MERGE_PROMPT = """You are given several Markdown sections, each produced independently
 from consecutive chunks of the SAME article's main content. Merge them into ONE clean,
 coherent, human-readable Markdown document.
@@ -252,6 +249,7 @@ Rules:
 """
 def chunk_text(text: str, size: int) -> list[str]:
     return [text[i:i + size] for i in range(0, len(text), size)]
+
 def llm_structure_chunk(chunk: str) -> str:
     response = client.chat.completions.create(
         model=NIM_MODEL,
@@ -264,6 +262,7 @@ def llm_structure_chunk(chunk: str) -> str:
     )
     text = response.choices[0].message.content.strip()
     return re.sub(r"^```(?:markdown)?\s*|\s*```$", "", text)
+
 def llm_merge_sections(sections: list[str], url: str) -> str:
     combined_input = "\n\n---CHUNK BOUNDARY---\n\n".join(sections)
     response = client.chat.completions.create(
@@ -282,6 +281,7 @@ def llm_merge_sections(sections: list[str], url: str) -> str:
         f"<!-- Extracted: {time.strftime('%Y-%m-%d %H:%M:%S')} -->\n\n"
     )
     return header + text.strip() + "\n"
+
 def structure_snapshot_with_llm(snapshot: str, url: str) -> str:
     main_text = extract_main_content(snapshot)
     chunks = chunk_text(main_text, CHUNK_SIZE)
@@ -304,12 +304,12 @@ def structure_snapshot_with_llm(snapshot: str, url: str) -> str:
             done_count += 1
             print(f"    → {done_count}/{len(chunks)} chunks done")
     if len(sections) == 1:
-        header = (
-            f"<!-- Source: {url} -->\n"
+        header = (f"<!-- Source: {url} -->\n"
             f"<!-- Extracted: {time.strftime('%Y-%m-%d %H:%M:%S')} -->\n\n"
         )
         return header + (sections[0] or "").strip() + "\n"
     print("    → merging chunks into final document")
+
     return llm_merge_sections(sections, url)
 def save_markdown(markdown: str, title_hint: str) -> str:
     os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -319,6 +319,7 @@ def save_markdown(markdown: str, title_hint: str) -> str:
         f.write(markdown)
     print(f"[Saved] {path}")
     return path
+
 def extract_page_to_markdown(url: str) -> str:
     mcp = MCPClient()
     mcp.start()
@@ -334,6 +335,7 @@ def extract_page_to_markdown(url: str) -> str:
     title_hint = url.split("//")[-1].split("/")[0]
     path = save_markdown(markdown, title_hint)
     return path
+
 if __name__ == "__main__":
     url = input("Enter the URL to extract : ").strip()
     output_path = extract_page_to_markdown(url)

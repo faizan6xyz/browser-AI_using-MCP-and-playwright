@@ -1,18 +1,15 @@
 import os
 from openai import OpenAI
 import json
-# file imports
 from Searching import run_agent1
 from Extract_text import extract_page_to_markdown
 from Navigation import run_agent, navi
 from typeing import run_agent2
 from dotenv import load_dotenv
-
 MODEL_NAME = "meta/llama-3.1-8b-instruct"
 load_dotenv()
 API_key = os.getenv("API_key")
 client = OpenAI( base_url="https://integrate.api.nvidia.com/v1",api_key=API_key )
-
 
 def get_next_step(goal, current_state, previous_steps):
     system_prompt = """
@@ -161,7 +158,6 @@ FINAL REMINDER
         print(f"Error calling NVIDIA NIM: {e}")
         return None
 
-
 def humanize_step(step_json):
     try:
         data = json.loads(step_json)
@@ -192,14 +188,12 @@ def humanize_step(step_json):
     else:
         return f"Unknown action: {action}"
 
-
 def get_page_snapshot(current_url):
     try:
         return extract_page_to_markdown(current_url)
     except Exception as e:
         print(f"Could not capture snapshot: {e}")
         return f"Unable to capture state at {current_url}"
-
 
 def execute_automation(goal, max_steps=10):
     steps = []

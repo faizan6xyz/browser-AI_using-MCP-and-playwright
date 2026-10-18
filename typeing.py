@@ -17,11 +17,9 @@ MCP_BASE = "http://localhost:3000/mcp"
 MAX_NAV_STEPS = 3
 matches = []
 
-
 def extract_snapshot_path(text: str) -> str | None:
     match = re.search(r"\[Snapshot\]\(([^)]+)\)", text)
     return match.group(1) if match else None
-
 def find_and_read_snapshot_file(filename: str) -> str:
     matches.clear()
     current_dir = os.getcwd()
@@ -41,7 +39,6 @@ def find_and_read_snapshot_file(filename: str) -> str:
             break
         current_dir = parent
     return ""
-
 
 def find_and_read_latest_snapshot() -> str:
     current_dir = os.getcwd()
@@ -269,7 +266,6 @@ If you cannot find a matching input element, reply with:
 {"action": "done", "ref": null, "text": null, "submit": false}
 """
 
-
 def plan_navigation_step(goal: str, snapshot: str) -> dict:
     try:
         response = client.chat.completions.create(
@@ -333,7 +329,6 @@ DECISION PROCESS:
 Reply with ONLY a JSON object:
 {{"success": true/false, "reason": "Explain strictly. Mention the URL path and what is in the MAIN CONTENT area. If you only see a sidebar link, say 'Only saw sidebar link, main content is still [X]'."}}
 """
-
 def check_goal_completion(goal: str, snapshot: str) -> dict:
     content_snippet = snapshot[:8000]
 
@@ -352,7 +347,6 @@ def check_goal_completion(goal: str, snapshot: str) -> dict:
         return json.loads(raw)
     except json.JSONDecodeError:
         return {"success": False, "reason": "Failed to parse LLM response"}
-
 
 def run_agent2(goal: str, start_url: str):
     mcp = MCPClient()

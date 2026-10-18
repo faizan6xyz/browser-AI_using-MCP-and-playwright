@@ -8,20 +8,18 @@ from openai import OpenAI
 from dotenv import load_dotenv
 load_dotenv()
 API_key = os.getenv("API_key")
-client = OpenAI(
-    base_url="https://integrate.api.nvidia.com/v1",
-    api_key=API_key 
-)
+client = OpenAI( base_url="https://integrate.api.nvidia.com/v1",api_key=API_key)
 NIM_MODEL = "meta/llama-3.1-8b-instruct"
 MCP_BASE = "http://localhost:3000/mcp"
-ANSWER_KEY: dict = {
-}
+ANSWER_KEY: dict = { }
 MAX_PAGES = 25
 MAX_QUESTIONS_PER_PAGE = 30
 DEBUG = True
+
 def extract_snapshot_path(text: str) -> str | None:
     match = re.search(r"\[Snapshot\]\(([^)]+)\)", text)
     return match.group(1) if match else None
+
 def find_and_read_snapshot_file(filename: str) -> str:
     current_dir = os.getcwd()
     while True:
@@ -35,6 +33,7 @@ def find_and_read_snapshot_file(filename: str) -> str:
             break
         current_dir = parent
     return ""
+
 def find_and_read_latest_snapshot() -> str:
     current_dir = os.getcwd()
     latest_file, latest_mtime = None, 0
@@ -211,6 +210,7 @@ class MCPClient:
                         return file_content
             return find_and_read_latest_snapshot() or "Snapshot empty."
         return text if text else "OK"
+    
 EXTRACT_QUESTIONS_PROMPT = """You are given an accessibility tree snapshot of a web page containing a form.
 Identify every DISTINCT question/field a user needs to fill in on THIS page only.
 
@@ -234,6 +234,7 @@ Respond with ONLY a JSON array. Example:
 ]
 If no questions, respond with: []
 """
+
 def extract_questions(snapshot: str, debug: bool = False) -> list[dict]:
     response = client.chat.completions.create(
         model=NIM_MODEL,
@@ -279,6 +280,7 @@ Rules:
 - If unanswerable, for radio/dropdown pick the first option; for text reply "N/A".
 Reply with ONLY the answer value. No explanation.
 """
+
 def decide_answer(question: dict) -> str | list[str]:
     qtext_lower = question["question"].lower()
     # 1. Check answer key
@@ -316,6 +318,7 @@ Find the navigation button: "Next" or "Submit"/"Send".
 Reply with ONLY a JSON object:
 {"ref": "<ref id>", "kind": "next"} OR {"ref": "<ref id>", "kind": "submit"} OR {"ref": null, "kind": "none"}
 """
+
 def find_nav_button(snapshot: str) -> dict:
     response = client.chat.completions.create(
         model=NIM_MODEL,
@@ -336,6 +339,7 @@ CONFIRM_SUBMIT_PROMPT = """You are given an accessibility tree snapshot after su
 Did the submission succeed? Look for "Thank you", "recorded", or confirmation.
 Reply with one word: YES or NO
 """
+
 def confirm_submission(snapshot: str) -> bool:
     response = client.chat.completions.create(
         model=NIM_MODEL,
@@ -351,6 +355,7 @@ CHECK_VALIDATION_PROMPT = """You are given an accessibility tree snapshot of a f
 Look for VALIDATION/ERROR messages like "This is a required question" or "Please select an option".
 Reply with ONLY a JSON array of the question text(s) that have errors. If none, reply: []
 """
+
 def check_validation_errors(snapshot: str) -> list[str]:
     response = client.chat.completions.create(
         model=NIM_MODEL,
@@ -367,6 +372,7 @@ def check_validation_errors(snapshot: str) -> list[str]:
         return result if isinstance(result, list) else []
     except json.JSONDecodeError:
         return []
+
 def answer_question(mcp: MCPClient, question: dict, answer) -> bool:
     """Returns True if the action call did not report an error."""
     qtype = question["type"]
@@ -412,6 +418,7 @@ def answer_question(mcp: MCPClient, question: dict, answer) -> bool:
         })
         success = "Error" not in result and "404" not in result
     return success
+
 def run_form_agent(form_url: str):
     mcp = MCPClient()
     mcp.start()

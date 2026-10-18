@@ -1,21 +1,17 @@
 import os
 from openai import OpenAI
 import json
-# file imports 
 from Searching import run_agent1
 from Extract_text import extract_page_to_markdown
 from Navigation import run_agent
 from typeing import run_agent2
 from dotenv import load_dotenv
+from Navigation import navi
 MODEL_NAME = "nvidia/llama-3.1-nemotron-nano-8b-v1"
-
 load_dotenv()
 API_key = os.getenv("API_key")
+client = OpenAI(base_url="https://integrate.api.nvidia.com/v1",api_key=API_key)
 
-client = OpenAI(
-    base_url="https://integrate.api.nvidia.com/v1",
-    api_key=API_key 
-)
 def get_next_step(goal, current_state, previous_steps):
     system_prompt = """
 You are a Browser Automation Step Planner. Your ONLY job is to output the SINGLE next
@@ -150,6 +146,7 @@ FINAL REMINDER
     except Exception as e:
         print(f"Error calling NVIDIA NIM: {e}")
         return None
+    
 def humanize_step(step_json):
     try:
         data = json.loads(step_json)
@@ -206,7 +203,7 @@ def execute_automation(goal, max_steps=10):
             break
         current_state = f"Completed step {i+1}. Ready for next action."
         print(f"State updated: {current_state}\n")
-from Navigation import navi
+        
 if __name__ == "__main__":
     user_goal = input("Whats your goal : ")
     execute_automation(user_goal)

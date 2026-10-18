@@ -6,17 +6,10 @@ import time
 import requests
 from openai import OpenAI
 import threading
-import shutil
-import random
 from dotenv import load_dotenv
-
 load_dotenv()
 API_key = os.getenv("API_key")
-
-client = OpenAI(
-    base_url="https://integrate.api.nvidia.com/v1",
-    api_key=API_key 
-)
+client = OpenAI( base_url="https://integrate.api.nvidia.com/v1",api_key=API_key )
 NIM_MODEL = "meta/llama-3.1-8b-instruct"
 MCP_BASE = "http://localhost:3000/mcp"
 MAX_NAV_STEPS = 3 
@@ -25,6 +18,7 @@ def extract_snapshot_path(text: str) -> str | None:
     match = re.search(r"\[Snapshot\]\(([^)]+)\)", text)
     return match.group(1) if match else None
 matches = []
+
 def find_and_read_snapshot_file(filename: str) -> str:
     matches.clear()
     current_dir = os.getcwd()
@@ -44,6 +38,7 @@ def find_and_read_snapshot_file(filename: str) -> str:
             break
         current_dir = parent
     return ""
+
 
 def find_and_read_latest_snapshot() -> str:
     current_dir = os.getcwd()
@@ -296,6 +291,7 @@ Goal achieved — main content area shows the pricing table:
 Now look at the snapshot you're given and output your single JSON decision.
 """
 
+
 def plan_navigation_step(goal: str, snapshot: str) -> dict:
     try:
         response = client.chat.completions.create(
@@ -356,6 +352,7 @@ Reply with ONLY a JSON object:
 {{"success": true/false, "reason": "Explain strictly. Mention the URL path and what is in the MAIN CONTENT area. If you only see a sidebar link, say 'Only saw sidebar link, main content is still [X]'."}}
 """
 
+
 def check_goal_completion(goal: str, snapshot: str) -> dict:
     content_snippet = snapshot[:8000] 
     
@@ -375,11 +372,13 @@ def check_goal_completion(goal: str, snapshot: str) -> dict:
     except json.JSONDecodeError:
         return {"success": False, "reason": "Failed to parse LLM response"}
 
+
 def navi(url):
     mcp = MCPClient()
     mcp.start()
     mcp.list_tools()
     mcp.call_tool("browser_navigate", {"url": url})
+
 
 
 def run_agent(goal: str, start_url: str) -> str:
@@ -388,34 +387,25 @@ def run_agent(goal: str, start_url: str) -> str:
     mcp.list_tools()
     print(f"\nGoal : {goal}")
     print(f"URL  : {start_url}")
-    print("=" * 60)
-    
     current_url = start_url
     last_action_signature = "" 
-    
-    
     for step in range(1, MAX_NAV_STEPS + 1):
         print(f"\n--- Step {step}: Planning ---")
-        
         # 1. Get Current State
         snapshot = mcp.call_tool("browser_snapshot", {})
         if not snapshot or snapshot == "Snapshot empty.":
             snapshot = find_and_read_latest_snapshot()
-            
         if not snapshot:
             print("STUCK: Could not get snapshot.")
             break
-            
         # Update current_url from snapshot if possible (simple regex extraction)
         url_match = re.search(r"Page URL:\s*(https?://[^\s]+)", snapshot)
         if url_match:
             current_url = url_match.group(1)
             print(f"  [Current URL]: {current_url}")
-
         # 2. Check if we are already done (BEFORE planning next move)
         status = check_goal_completion(goal, snapshot)
         print(f"  [LLM Status]: Success={status.get('success')} | Reason: {status.get('reason', 'Unknown')}")
-        
         # --- SAFETY NET: Prevent "Link Confusion" ---
         is_success = status.get("success", False)
         if is_success:
@@ -423,24 +413,19 @@ def run_agent(goal: str, start_url: str) -> str:
             if "link" in reason_lower and not any(word in reason_lower for word in ["heading", "list", "content", "feed", "video"]):
                 print("  [SAFETY OVERRIDE] LLM confused a sidebar link with the destination page. Ignoring success.")
                 is_success = False
-                
         if is_success:
             print(f"\n{'='*60}\nGOAL ACHIEVED: {status['reason']}\n{'='*60}")
             break
-            
         # 3. Plan Next Move
         plan = plan_navigation_step(goal, snapshot)
         action = plan.get("action")
-        
         # Detect Loop
         current_sig = f"{action}_{plan.get('ref', '')}_{plan.get('query', '')}_{plan.get('url', '')}"
         if current_sig == last_action_signature:
             print("  [LOOP DETECTED] Agent is repeating the same action. Stopping.")
             break
         last_action_signature = current_sig
-        
         print(f"  [Plan]: {action} - {plan.get('reason', '')}")
-        
         if action == "click":
             ref = plan.get("ref")
             if ref:
@@ -471,6 +456,7 @@ def run_agent(goal: str, start_url: str) -> str:
         print("\nMax steps reached. Goal may not be achieved.")
     mcp.stop()
     return current_url
+
 if __name__ == "__main__":
     goal = input("Enter your goal : ").strip()
     start_url = input("Starting URL    : ").strip()
