@@ -18,11 +18,7 @@ CHUNK_SIZE = 12000
 MAX_WORKERS = 6
 MAX_CHUNKS = 15
 END_BOUNDARY_HEADINGS = {
-    "references", "external links", "see also", "notes",
-    "further reading", "bibliography", "citations", "footnotes",
-    "notes and references", "navigation menu", "categories",
-    "related articles", "you might also like", "comments",
-    "newsletter", "subscribe", "share this article", "more from",
+    "references", "external links", "see also", "notes", "further reading", "bibliography", "citations", "footnotes", "notes and references", "navigation menu", "categories", "related articles", "you might also like", "comments", "newsletter", "subscribe", "share this article", "more from",
 }
 MIN_TITLE_HEADING_LEVEL = 2
 class MCPClient:
@@ -37,8 +33,7 @@ class MCPClient:
         return self._req_id
     
     def _headers(self) -> dict:
-        h = {"Content-Type": "application/json",
-             "Accept": "application/json, text/event-stream"}
+        h = {"Content-Type": "application/json",          "Accept": "application/json, text/event-stream"}
         if self._session_id:
             h["mcp-session-id"] = self._session_id
         return h
@@ -87,14 +82,8 @@ class MCPClient:
 
     def _handshake(self):
         payload = {
-            "jsonrpc": "2.0", "id": self._next_id(),
-            "method": "initialize",
-            "params": {
-                "protocolVersion": "2024-11-05",
-                "capabilities": {},
-                "clientInfo": {"name": "main-content-extractor", "version": "1.0"},
-            },
-        }
+            "jsonrpc": "2.0", "id": self._next_id(),         "method": "initialize",         "params": {
+                "protocolVersion": "2024-11-05",             "capabilities": {},             "clientInfo": {"name": "main-content-extractor", "version": "1.0"},         },     }
         resp = self._do_post(payload)
         resp.raise_for_status()
         if "mcp-session-id" in resp.headers:
@@ -251,35 +240,16 @@ def chunk_text(text: str, size: int) -> list[str]:
     return [text[i:i + size] for i in range(0, len(text), size)]
 
 def llm_structure_chunk(chunk: str) -> str:
-    response = client.chat.completions.create(
-        model=NIM_MODEL,
-        messages=[
-            {"role": "system", "content": CHUNK_PROMPT},
-            {"role": "user", "content": chunk},
-        ],
-        max_tokens=1500,
-        temperature=0.2,
-    )
+    response = client.chat.completions.create(model=NIM_MODEL,messages=[{"role": "system", "content": CHUNK_PROMPT},{"role": "user", "content": chunk},],max_tokens=1500,temperature=0.2, )
     text = response.choices[0].message.content.strip()
     return re.sub(r"^```(?:markdown)?\s*|\s*```$", "", text)
 
 def llm_merge_sections(sections: list[str], url: str) -> str:
     combined_input = "\n\n---CHUNK BOUNDARY---\n\n".join(sections)
-    response = client.chat.completions.create(
-        model=NIM_MODEL,
-        messages=[
-            {"role": "system", "content": MERGE_PROMPT},
-            {"role": "user", "content": f"Page source: {url}\n\n{combined_input}"},
-        ],
-        max_tokens=3000,
-        temperature=0.2,
-    )
+    response = client.chat.completions.create(model=NIM_MODEL,messages=[{"role": "system", "content": MERGE_PROMPT},{"role": "user", "content": f"Page source: {url}\n\n{combined_input}"},],max_tokens=3000,     temperature=0.2, )
     text = response.choices[0].message.content.strip()
     text = re.sub(r"^```(?:markdown)?\s*|\s*```$", "", text)
-    header = (
-        f"<!-- Source: {url} -->\n"
-        f"<!-- Extracted: {time.strftime('%Y-%m-%d %H:%M:%S')} -->\n\n"
-    )
+    header = ( f"<!-- Source: {url} -->\n" f"<!-- Extracted: {time.strftime('%Y-%m-%d %H:%M:%S')} -->\n\n" )
     return header + text.strip() + "\n"
 
 def structure_snapshot_with_llm(snapshot: str, url: str) -> str:
@@ -304,13 +274,11 @@ def structure_snapshot_with_llm(snapshot: str, url: str) -> str:
             done_count += 1
             print(f"    → {done_count}/{len(chunks)} chunks done")
     if len(sections) == 1:
-        header = (f"<!-- Source: {url} -->\n"
-            f"<!-- Extracted: {time.strftime('%Y-%m-%d %H:%M:%S')} -->\n\n"
-        )
+        header = (f"<!-- Source: {url} -->\n"  f"<!-- Extracted: {time.strftime('%Y-%m-%d %H:%M:%S')} -->\n\n" )
         return header + (sections[0] or "").strip() + "\n"
     print("    → merging chunks into final document")
-
     return llm_merge_sections(sections, url)
+
 def save_markdown(markdown: str, title_hint: str) -> str:
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     safe_name = re.sub(r"[^a-zA-Z0-9_-]", "_", title_hint)[:50] or "page"
