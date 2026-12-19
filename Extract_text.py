@@ -17,10 +17,9 @@ OUTPUT_DIR = "extracted_md"
 CHUNK_SIZE = 12000
 MAX_WORKERS = 6
 MAX_CHUNKS = 15
-END_BOUNDARY_HEADINGS = {
-    "references", "external links", "see also", "notes", "further reading", "bibliography", "citations", "footnotes", "notes and references", "navigation menu", "categories", "related articles", "you might also like", "comments", "newsletter", "subscribe", "share this article", "more from",
-}
+END_BOUNDARY_HEADINGS = {    "references", "external links", "see also", "notes", "further reading", "bibliography", "citations", "footnotes", "notes and references", "navigation menu", "categories", "related articles", "you might also like", "comments", "newsletter", "subscribe", "share this article", "more from",}
 MIN_TITLE_HEADING_LEVEL = 2
+
 class MCPClient:
     def __init__(self, base_url: str = MCP_BASE):
         self.base_url = base_url
@@ -33,7 +32,7 @@ class MCPClient:
         return self._req_id
     
     def _headers(self) -> dict:
-        h = {"Content-Type": "application/json",          "Accept": "application/json, text/event-stream"}
+        h = {"Content-Type": "application/json","Accept": "application/json, text/event-stream"}
         if self._session_id:
             h["mcp-session-id"] = self._session_id
         return h
@@ -81,9 +80,7 @@ class MCPClient:
             return self._parse_sse(resp.text)
 
     def _handshake(self):
-        payload = {
-            "jsonrpc": "2.0", "id": self._next_id(),         "method": "initialize",         "params": {
-                "protocolVersion": "2024-11-05",             "capabilities": {},             "clientInfo": {"name": "main-content-extractor", "version": "1.0"},         },     }
+        payload = { "jsonrpc": "2.0", "id": self._next_id(), "method": "initialize", "params": { "protocolVersion": "2024-11-05",  "capabilities": {}, "clientInfo": {"name": "main-content-extractor", "version": "1.0"},},}
         resp = self._do_post(payload)
         resp.raise_for_status()
         if "mcp-session-id" in resp.headers:
@@ -139,11 +136,7 @@ def find_and_read_latest_snapshot() -> str:
             return f.read()
     return ""
 
-NODE_RE = re.compile(
-    r'^\s*-?\s*(?P<role>[a-zA-Z]+)'
-    r'(?:\s+"(?P<text>(?:[^"\\]|\\.)*)")?'
-    r'(?P<attrs>(?:\s*\[[^\]]+\])*)'
-)
+NODE_RE = re.compile( r'^\s*-?\s*(?P<role>[a-zA-Z]+)' r'(?:\s+"(?P<text>(?:[^"\\]|\\.)*)")?' r'(?P<attrs>(?:\s*\[[^\]]+\])*)')
 LEVEL_RE = re.compile(r'\[level=(\d+)\]')
 
 def parse_nodes(snapshot: str) -> list[dict]:
